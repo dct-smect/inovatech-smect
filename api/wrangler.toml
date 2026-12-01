@@ -1,0 +1,8 @@
+name = "inovatech-api"
+main = "index.js"
+compatibility_date = "2026-12-01"
+
+[[ d1_databases ]]
+binding = "DB"
+database_name = "inovatech-db"
+database_id = "39e1a5d2-49d6-4ec1-90a9-2b30f57a1fe3"

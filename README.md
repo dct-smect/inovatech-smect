@@ -2,79 +2,83 @@
 
 **Site publicado:** https://inovatech-smect.pages.dev
 **Repositório:** https://github.com/dct-smect/inovatech-smect
+**API:** https://inovatech-api.dct-075.workers.dev
 
-Clone estático do aplicativo **INOVATECH** (Secretaria Municipal de Educação, Ciência e Tecnologia de Hortolândia), originalmente criado na plataforma Medo.
-
-O site funciona **sem servidor e sem banco de dados**: todos os dados foram extraídos do aplicativo original e ficam embutidos em `data.js`. As alterações feitas no sistema (registros, usuários, escolas, configurações) são salvas no `localStorage` do navegador.
+Clone do aplicativo **INOVATECH** (Secretaria Municipal de Educação, Ciência e Tecnologia de Hortolândia), originalmente criado na plataforma Medo.
 
 ## Acesso
 
 - Usuário: `admin`
 - Senha: `123456`
 
-> Os demais usuários também entram com a senha `123456`, salvo se a senha tiver sido alterada pelo Painel (Perfil → Alterar Senha).
+> Os demais usuários também entram com `123456`, salvo se a senha tiver sido alterada em *Perfil → Alterar Senha*.
 
-## O que está incluído
+## Arquitetura com banco de dados
 
-- Login com os usuários originais (18 usuários)
-- Dashboard de efetivação (cards, gráfico de pizza e barras)
-- Currículo com as 36 habilidades BNCC de Computação (1º ao 9º ano)
-- Habilidades BNCC com filtros por ano e eixo
-- Calendário escolar de 2026
-- 55 registros de atividades com filtros, visualização, edição, exclusão e impressão/PDF
-- Recursos pedagógicos (links oficiais)
-- Perfil com alteração de senha
-- Administração de usuários, escolas (60) e configurações do site
-- Layout responsivo (celular e desktop)
+| Camada | Tecnologia | Onde está |
+| --- | --- | --- |
+| Interface | HTML/CSS/JS (site estático) | Cloudflare Pages — `inovatech-smect` |
+| API | Cloudflare Worker | `inovatech-api.dct-075.workers.dev` |
+| Banco de dados | Cloudflare D1 (SQLite) | `inovatech-db` (ID `39e1a5d2-49d6-4ec1-90a9-2b30f57a1fe3`) |
+
+O banco possui 5 tabelas: `users`, `schools`, `skills`, `records` e `settings`, já populadas com os dados originais (18 usuários, 60 escolas, 36 habilidades, 55 registros e as configurações do site).
+
+Qualquer alteração feita no sistema é enviada ao banco. Por isso **os dados aparecem em qualquer computador ou navegador** — não ficam presos a um dispositivo. O `localStorage` é usado apenas como cópia de segurança caso a internet falhe.
+
+### Endpoints da API
+
+- `GET /api/health` — verificação
+- `GET /api/state` — lê todos os dados
+- `PUT /api/state` — salva todos os dados
+- `POST /api/login` — valida usuário/senha no banco
+- `POST /api/password` — altera senha
 
 ## Arquivos
 
 | Arquivo | Função |
 | --- | --- |
-| `index.html` | Página única (SPA) |
-| `styles.css` | Estilos visuais |
-| `app.js` | Lógica, rotas e interações |
-| `data.js` | Dados extraídos do app original |
+| `index.html`, `styles.css`, `app.js` | Site (interface) |
+| `data.js` | Dados originais usados na restauração |
 | `assets/logo.png` | Brasão de Hortolândia |
-| `_redirects` | Regras de rota para Cloudflare Pages |
-| `tools/build-data.js` | Script que gera `data.js` a partir de `tools/raw.json` |
-| `tools/raw.json` | Exportação bruta das tabelas do app original |
+| `api/index.js` | API (Worker) |
+| `api/wrangler.toml` | Configuração do Worker e vínculo com o D1 |
+| `db/schema.sql`, `db/seed.sql` | Estrutura e carga inicial do banco |
+| `tools/build-sql.js` | Gera os SQL a partir de `data.js` |
+| `tools/raw.json` | Exportação bruta do app original |
+| `_redirects` | Regras de rota do Cloudflare Pages |
 
-## Rodar no computador
+## Atualizando o projeto
 
-Basta abrir `index.html` no navegador. Se preferir um servidor local:
-
-```powershell
-npx serve .
-```
-
-## Publicação já realizada
-
-- **GitHub:** repositório público `dct-smect/inovatech-smect`, branch `main`.
-- **Cloudflare Pages:** projeto `inovatech-smect`, deploy direto dos arquivos via Wrangler.
-- **URL:** https://inovatech-smect.pages.dev
-
-Foi criado o token `inovatech-deploy-token` no Cloudflare (permissão *Cloudflare Pages: Edit*) para permitir novos deploys.
-
-### Fazer uma nova publicação depois de alterar arquivos
+### Código
 
 ```powershell
 git add -A
 git commit -m "Descrição da alteração"
-git push
+git push origin main
 ```
 
 ```powershell
-$env:CLOUDFLARE_API_TOKEN="cole-aqui-o-seu-token"
+$env:CLOUDFLARE_API_TOKEN="TOKEN_COM_PERMISSAO_PAGES"
 npx wrangler pages deploy . --project-name=inovatech-smect --branch=main
 ```
 
-> O token não está salvo neste repositório por segurança. Se perder, crie outro em
-> Cloudflare → My Profile → API tokens (template *Edit Cloudflare Workers*).
+### API (quando `api/index.js` mudar)
 
-Para usar um domínio próprio, entre em **Custom domains** no projeto do Pages e adicione o domínio.
+```powershell
+$env:CLOUDFLARE_API_TOKEN="TOKEN_COM_PERMISSAO_WORKERS_E_D1"
+npx wrangler deploy --config api/wrangler.toml
+```
 
-## Observações
+### Banco de dados (quando `db/*.sql` mudar)
 
-- Este é um clone funcional local: não há integração com o Supabase original. Dados alterados não aparecem no app da Medo.
-- Para voltar aos dados originais: **Gerenciar Site → Restaurar dados originais**.
+```powershell
+$env:CLOUDFLARE_API_TOKEN="TOKEN_COM_PERMISSAO_D1"
+npx wrangler d1 execute inovatech-db --remote --file=db/schema.sql
+npx wrangler d1 execute inovatech-db --remote --file=db/seed.sql
+```
+
+> Os tokens foram criados na conta Cloudflare (`inovatech-deploy-token` e `inovatech-db-token`) e **não** estão salvos neste repositório por segurança. Se precisar, crie outro em *My Profile → API tokens*: template *Edit Cloudflare Workers* e acrescente a permissão **D1: Edit**.
+
+## Restaurar dados originais
+
+No site: **Gerenciar Site → Restaurar dados originais**. Isso apaga alterações e recarrega o banco com os 55 registros iniciais.

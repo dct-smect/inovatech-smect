@@ -3,6 +3,7 @@
   'use strict';
 
   var STORE_KEY = 'inovatech_clone_v1';
+  var API = 'https://inovatech-api.dct-075.workers.dev';
   var seed = window.SEED;
   var S = loadState();
   var route = '';
@@ -29,7 +30,22 @@
       passwords: saved.passwords || {},
     };
   }
-  function saveState() { localStorage.setItem(STORE_KEY, JSON.stringify(S)); }
+  function saveState() {
+    // Cache local + gravação no banco de dados (Cloudflare D1)
+    localStorage.setItem(STORE_KEY, JSON.stringify(S));
+    fetch(API + '/api/state', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        users: S.users, schools: S.schools, records: S.records,
+        settings: S.settings, passwords: S.passwords,
+      }),
+    }).then(function (r) {
+      if (!r.ok) toast('Atenção: não foi possível salvar no banco de dados.', 'err');
+    }).catch(function () {
+      toast('Atenção: sem conexão com o banco de dados.', 'err');
+    });
+  }
   function currentUser() {
     if (!S.session) return null;
     return S.users.find(function (u) { return u.username === S.session.username; }) || null;
@@ -160,18 +176,35 @@
   }
   function bindLogin() {
     var f = document.getElementById('login-form');
-    f.addEventListener('submit', function (e) {
+    f.addEventListener('submit', async function (e) {
       e.preventDefault();
       var u = f.username.value.trim();
       var p = f.password.value;
-      var found = S.users.find(function (x) { return x.username === u && x.is_active !== false; });
-      if (found && (S.passwords[u] || '123456') === p) {
+      var err = document.getElementById('login-error');
+      var ok = false;
+      try {
+        var res = await fetch(API + '/api/login', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ username: u, password: p }),
+        });
+        if (res.ok) {
+          var data = await res.json();
+          var local = S.users.find(function (x) { return x.username === u; });
+          if (local) local.last_login = data.user.last_login;
+          ok = true;
+        }
+      } catch (e2) {
+        // Sem conexão: validação local de reserva
+        var found = S.users.find(function (x) { return x.username === u && x.is_active !== false; });
+        ok = !!(found && (S.passwords[u] || '123456') === p);
+        if (ok) found.last_login = new Date().toISOString();
+      }
+      if (ok) {
         S.session = { username: u };
-        found.last_login = new Date().toISOString();
         saveState();
         location.hash = '#/inicio';
       } else {
-        var err = document.getElementById('login-error');
         err.textContent = 'Usuário ou senha incorretos.';
         err.hidden = false;
       }
@@ -520,6 +553,7 @@
   function pageSite() {
     var st = S.settings;
     return '<div class="page-head"><h1>Gerenciar Site</h1><p>Configurações institucionais e de sistema</p></div>' +
+      '<div class="card" style="max-width:760px;margin-bottom:16px"><div class="card-body row"><div class="stat-icon green">' + ic('check', 20) + '</div><div><strong>Banco de dados conectado</strong><div class="hint">Cloudflare D1 (SQLite) via API inovatech-api. Os dados são compartilhados entre todos os usuários e dispositivos.</div></div></div></div>' +
       '<form id="site-form" style="max-width:760px"><div class="card"><div class="card-body">' +
       '<div class="form-section">IDENTIDADE INSTITUCIONAL</div>' +
       '<div class="field"><label>Nome do Sistema</label><input name="site_name" value="' + esc(st.site_name) + '" /></div>' +
@@ -731,6 +765,11 @@
       if (p1 !== p2) { toast('As senhas não coincidem.', 'err'); return; }
       if (String(p1).length < 6) { toast('A senha deve ter ao menos 6 caracteres.', 'err'); return; }
       S.passwords[S.session.username] = p1;
+      fetch(API + '/api/password', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username: S.session.username, newPassword: p1 }),
+      }).catch(function () {});
       saveState(); toast('Senha alterada.', 'ok'); f.reset();
       return;
     }
@@ -760,5 +799,24 @@
   /* Cor primária salva */
   if (S.settings.primary_color) document.documentElement.style.setProperty('--primary', S.settings.primary_color);
 
-  render();
+  /* Carrega os dados do banco de dados antes de mostrar a interface */
+  document.getElementById('app').innerHTML = '<div class="empty">Carregando dados do banco...</div>';
+  (async function boot() {
+    try {
+      var res = await fetch(API + '/api/state');
+      if (res.ok) {
+        var d = await res.json();
+        S.users = d.users;
+        S.schools = d.schools;
+        S.skills = d.skills;
+        S.records = d.records;
+        S.settings = Object.assign({}, seed.settings, d.settings || {});
+        localStorage.setItem(STORE_KEY, JSON.stringify(S));
+      }
+    } catch (e) {
+      // Banco indisponível: usa a última cópia salva no navegador
+    }
+    if (S.settings.primary_color) document.documentElement.style.setProperty('--primary', S.settings.primary_color);
+    render();
+  })();
 })();
