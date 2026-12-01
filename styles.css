@@ -252,6 +252,8 @@ details.year[open] summary { border-bottom: 1px solid var(--border); background:
 .toast.ok { background: #15803d; }
 .toast.err { background: #b91c1c; }
 .empty { padding: 40px 20px; text-align: center; color: var(--muted); }
+.att-card { padding: 10px; border: 1px solid var(--border); border-radius: 10px; background: #fafbfc; display: grid; gap: 8px; }
+.att-img { max-width: 100%; max-height: 220px; border-radius: 8px; border: 1px solid var(--border); display: block; cursor: zoom-in; }
 
 /* ---------- Print ---------- */
 @media print {
@@ -259,6 +261,7 @@ details.year[open] summary { border-bottom: 1px solid var(--border); background:
   .main { margin: 0; padding: 0; }
   .card { box-shadow: none; border-color: #ccc; }
   body { background: #fff; }
+  img { max-width: 100%; page-break-inside: avoid; }
 }
 
 /* ---------- Responsive ---------- */

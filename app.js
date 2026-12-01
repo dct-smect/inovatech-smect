@@ -427,7 +427,7 @@
         return '<div class="card record-card"><input type="checkbox" class="row-check" data-id="' + r.id + '" />' +
           '<div class="body"><div class="row"><span class="badge code">' + esc(sk.code || '—') + '</span>' + levelBadge(r.effectiveness_level) + '<span class="badge year">' + yearLabel(r.school_year) + '</span></div>' +
           '<p class="desc">' + esc(sk.description || '') + '</p>' +
-          '<div class="meta"><span>' + esc(r.author_name || '—') + '</span><span>·</span><span>' + esc(r.school_name || '—') + '</span><span>·</span><span>' + fmtDate(r.activity_date) + '</span></div>' +
+          '<div class="meta"><span>' + esc(r.author_name || '—') + '</span><span>·</span><span>' + esc(r.school_name || '—') + '</span><span>·</span><span>' + fmtDate(r.activity_date) + '</span>' + ((r.attachments || []).length ? '<span>·</span><span>' + ic('file', 12) + ' ' + (r.attachments.length) + ' anexo(s)</span>' : '') + '</div>' +
           (r.observations ? '<div class="obs">' + esc(r.observations) + '</div>' : '') + '</div>' +
           '<div class="actions no-print"><button class="btn btn-icon btn-sm" title="Visualizar" data-act="rec-view" data-id="' + r.id + '">' + ic('eye', 15) + '</button>' +
           '<button class="btn btn-icon btn-sm" title="Editar" data-act="rec-edit" data-id="' + r.id + '">' + ic('edit', 15) + '</button>' +
@@ -471,6 +471,24 @@
       '</div></div>' +
       '<div class="form-actions"><a class="btn" href="#/registros">Cancelar</a><button class="btn btn-primary" type="submit">' + (r ? 'Salvar Alterações' : 'Criar Registro') + '</button></div></form>';
   }
+  function isImageFile(name, url) {
+    var n = String(name || url || '').toLowerCase();
+    return /\.(jpe?g|png|gif|webp|svg)(\?|$)/.test(n);
+  }
+  function attachmentView(a) {
+    var url = a.file_url || '';
+    var name = esc(a.file_name || 'arquivo');
+    var link = url
+      ? '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer" download="' + esc(a.file_name) + '" class="btn btn-sm">' + ic('download', 13) + ' Baixar / Abrir</a>'
+      : '<span class="muted small">(arquivo não disponível)</span>';
+    var preview;
+    if (url && isImageFile(a.file_name, url)) {
+      preview = '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(url) + '" alt="' + esc(a.file_name) + '" class="att-img" /></a>';
+    } else {
+      preview = '<div class="row" style="gap:8px"><span style="color:var(--primary)">' + ic('file', 20) + '</span><span class="small">' + name + '</span></div>';
+    }
+    return '<div class="att-card">' + preview + '<div class="row" style="justify-content:space-between;gap:8px"><span class="small muted" style="word-break:break-all">' + name + '</span>' + link + '</div></div>';
+  }
   function pageRecordView(id) {
     var r = S.records.find(function (x) { return x.id === id; });
     if (!r) return '<div class="card empty">Registro não encontrado.</div>';
@@ -488,7 +506,7 @@
         '<div><strong class="small muted">EIXO BNCC</strong><div>' + axisBadge(sk.axis) + '</div></div>' +
       '</div>' +
       '<div class="form-section">OBSERVAÇÕES COMPLEMENTARES</div><p>' + esc(r.observations || 'Nenhuma observação registrada.') + '</p>' +
-      '<div class="form-section">EVIDÊNCIAS</div>' + ((r.attachments || []).length ? '<ul>' + r.attachments.map(function (a) { return '<li>' + esc(a.file_name) + (a.file_url && a.file_url.indexOf('data:') === 0 ? ' <a href="' + esc(a.file_url) + '" download="' + esc(a.file_name) + '">baixar</a>' : '') + '</li>'; }).join('') + '</ul>' : '<p class="muted">Nenhum anexo.</p>') +
+      '<div class="form-section">EVIDÊNCIAS</div>' + ((r.attachments || []).length ? '<div class="grid grid-2">' + r.attachments.map(attachmentView).join('') + '</div>' : '<p class="muted">Nenhum anexo.</p>') +
       '</div></div>' +
       '<div class="form-actions"><a class="btn" href="#/registros">Voltar</a><button class="btn" data-act="rec-pdf" data-id="' + r.id + '">' + ic('download', 15) + ' Exportar PDF</button><a class="btn btn-primary" href="#/registros/editar/' + r.id + '">' + ic('edit', 15) + ' Editar</a></div>';
   }
@@ -708,29 +726,46 @@
       var date = fd.get('activity_date');
       if (!year || !skillId || !schoolIds.length || !date) { toast('Preencha os campos obrigatórios.', 'err'); return; }
       var id = f.getAttribute('data-id');
-      var attachments = [];
       var fileInput = f.querySelector('input[type=file]');
-      if (fileInput && fileInput.files) {
-        Array.prototype.forEach.call(fileInput.files, function (file) {
-          attachments.push({ file_name: file.name, file_url: '', file_type: file.type.split('/')[0] });
-        });
+      var files = fileInput && fileInput.files ? Array.prototype.slice.call(fileInput.files) : [];
+      function finish(attachments) {
+        var r = id ? S.records.find(function (x) { return x.id === id; }) : null;
+        if (!r) { r = { id: uid() }; S.records.unshift(r); }
+        r.author_id = fd.get('author_id');
+        r.author_name = (userById(r.author_id) || {}).name || null;
+        r.activity_date = date;
+        r.school_id = schoolIds[0];
+        r.school_name = (schoolById(schoolIds[0]) || {}).name || null;
+        r.extra_schools = schoolIds.slice(1).map(function (sid) { return (schoolById(sid) || {}).name; }).filter(Boolean);
+        r.school_year = year;
+        r.skill_id = skillId;
+        r.effectiveness_level = fd.get('effectiveness_level');
+        r.difficulty_nature = fd.get('difficulty_nature');
+        r.observations = fd.get('observations');
+        if (attachments.length) r.attachments = (r.attachments || []).concat(attachments);
+        r.created_at = new Date().toISOString();
+        saveState(); toast(id ? 'Registro atualizado.' : 'Registro criado.', 'ok'); navigate('/registros');
       }
-      var r = id ? S.records.find(function (x) { return x.id === id; }) : null;
-      if (!r) { r = { id: uid() }; S.records.unshift(r); }
-      r.author_id = fd.get('author_id');
-      r.author_name = (userById(r.author_id) || {}).name || null;
-      r.activity_date = date;
-      r.school_id = schoolIds[0];
-      r.school_name = (schoolById(schoolIds[0]) || {}).name || null;
-      r.extra_schools = schoolIds.slice(1).map(function (sid) { return (schoolById(sid) || {}).name; }).filter(Boolean);
-      r.school_year = year;
-      r.skill_id = skillId;
-      r.effectiveness_level = fd.get('effectiveness_level');
-      r.difficulty_nature = fd.get('difficulty_nature');
-      r.observations = fd.get('observations');
-      if (attachments.length) r.attachments = (r.attachments || []).concat(attachments);
-      r.created_at = new Date().toISOString();
-      saveState(); toast(id ? 'Registro atualizado.' : 'Registro criado.', 'ok'); navigate('/registros');
+      if (!files.length) { finish([]); return; }
+      var attachments = [];
+      var pending = files.length;
+      files.forEach(function (file) {
+        if (file.size > 2 * 1024 * 1024) {
+          attachments.push({ file_name: file.name, file_url: '', file_type: file.type.split('/')[0] || 'arquivo' });
+          if (--pending === 0) finish(attachments);
+          return;
+        }
+        var reader = new FileReader();
+        reader.onload = function () {
+          attachments.push({ file_name: file.name, file_url: reader.result, file_type: file.type.split('/')[0] || 'arquivo' });
+          if (--pending === 0) finish(attachments);
+        };
+        reader.onerror = function () {
+          attachments.push({ file_name: file.name, file_url: '', file_type: file.type.split('/')[0] || 'arquivo' });
+          if (--pending === 0) finish(attachments);
+        };
+        reader.readAsDataURL(file);
+      });
       return;
     }
 
