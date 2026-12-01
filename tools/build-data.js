@@ -52,7 +52,7 @@ const records = raw.records.data.map(r => ({
     file_url: a.file_url,
     file_type: a.file_type,
   })),
-  extra_schools: (r.record_schools || []).map(rs => rs.school && rs.school.name).filter(Boolean),
+  extra_schools: (r.record_schools || []).map(rs => rs.school && rs.school.name).filter(function (n) { return n && n !== r.school_name; }),
 }));
 
 const calendarEvents = [

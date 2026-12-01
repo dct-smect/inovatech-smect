@@ -515,8 +515,7 @@
     }
   }
   async function convertAllHeic() {
-    window.__convStatus = 'started';
-    if (typeof heic2any !== 'function') { window.__convStatus = 'no-heic2any'; return; }
+    if (typeof heic2any !== 'function') return;
     var count = 0;
     for (var i = 0; i < S.records.length; i++) {
       var rec = S.records[i];
@@ -544,7 +543,6 @@
       render();
       toast(count + ' imagem(ns) HEIC convertida(s) para JPG.', 'ok');
     }
-    window.__convStatus = 'done count=' + count;
   }
   function isImageFile(name, url) {
     var n = String(name || url || '').toLowerCase();
@@ -579,7 +577,7 @@
       '<div class="grid grid-2 mt-16">' +
         '<div><strong class="small muted">AGENTE</strong><div>' + esc(r.author_name || '—') + '</div></div>' +
         '<div><strong class="small muted">DATA DA ATIVIDADE</strong><div>' + fmtDate(r.activity_date) + '</div></div>' +
-        '<div><strong class="small muted">UNIDADE(S) ESCOLAR(ES)</strong><div>' + esc([r.school_name].concat(r.extra_schools || []).filter(Boolean).join(', ')) + '</div></div>' +
+        '<div><strong class="small muted">UNIDADE(S) ESCOLAR(ES)</strong><div>' + esc((function(){var list=[r.school_name].concat(r.extra_schools||[]).filter(Boolean);var seen={};return list.filter(function(n){if(seen[n])return false;seen[n]=true;return true;});})().join(', ')) + '</div></div>' +
         '<div><strong class="small muted">NATUREZA DAS DIFICULDADES</strong><div>' + esc(nature) + '</div></div>' +
         '<div><strong class="small muted">EIXO BNCC</strong><div>' + axisBadge(sk.axis) + '</div></div>' +
       '</div>' +
@@ -960,7 +958,6 @@
 
   /* Cor primária salva */
   if (S.settings.primary_color) document.documentElement.style.setProperty('--primary', S.settings.primary_color);
-  window.__convertAllHeic = convertAllHeic;
 
   /* Carrega os dados do banco de dados antes de mostrar a interface */
   document.getElementById('app').innerHTML = '<div class="empty">Carregando dados do banco...</div>';
