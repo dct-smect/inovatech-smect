@@ -933,6 +933,7 @@
 
   /* Cor primária salva */
   if (S.settings.primary_color) document.documentElement.style.setProperty('--primary', S.settings.primary_color);
+  window.__convertAllHeic = convertAllHeic;
 
   /* Carrega os dados do banco de dados antes de mostrar a interface */
   document.getElementById('app').innerHTML = '<div class="empty">Carregando dados do banco...</div>';
