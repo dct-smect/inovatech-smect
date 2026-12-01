@@ -485,7 +485,8 @@
     if (url && isImageFile(a.file_name, url)) {
       preview = '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(url) + '" alt="' + esc(a.file_name) + '" class="att-img" /></a>';
     } else {
-      preview = '<div class="row" style="gap:8px"><span style="color:var(--primary)">' + ic('file', 20) + '</span><span class="small">' + name + '</span></div>';
+      var typeLabel = (a.file_type === 'imagem') ? 'Imagem (não exibível no navegador)' : (a.file_type || 'arquivo');
+      preview = '<div class="row" style="gap:8px"><span style="color:var(--primary)">' + ic('file', 24) + '</span><span class="small muted">' + esc(typeLabel) + '</span></div>';
     }
     return '<div class="att-card">' + preview + '<div class="row" style="justify-content:space-between;gap:8px"><span class="small muted" style="word-break:break-all">' + name + '</span>' + link + '</div></div>';
   }
