@@ -1,5 +1,8 @@
 # INOVATECH — clone do sistema de Gestão Pedagógica
 
+**Site publicado:** https://inovatech-smect.pages.dev
+**Repositório:** https://github.com/dct-smect/inovatech-smect
+
 Clone estático do aplicativo **INOVATECH** (Secretaria Municipal de Educação, Ciência e Tecnologia de Hortolândia), originalmente criado na plataforma Medo.
 
 O site funciona **sem servidor e sem banco de dados**: todos os dados foram extraídos do aplicativo original e ficam embutidos em `data.js`. As alterações feitas no sistema (registros, usuários, escolas, configurações) são salvas no `localStorage` do navegador.
@@ -45,25 +48,29 @@ Basta abrir `index.html` no navegador. Se preferir um servidor local:
 npx serve .
 ```
 
-## Publicar no GitHub + Cloudflare Pages
+## Publicação já realizada
 
-### 1. GitHub (GitHub Desktop)
+- **GitHub:** repositório público `dct-smect/inovatech-smect`, branch `main`.
+- **Cloudflare Pages:** projeto `inovatech-smect`, deploy direto dos arquivos via Wrangler.
+- **URL:** https://inovatech-smect.pages.dev
 
-1. Abra o **GitHub Desktop**.
-2. `File > Add Local Repository...` e selecione esta pasta.
-3. Clique em **Publish repository**, escolha seu usuário e marque **Public** (necessário para Pages gratuito).
-4. Nome sugerido: `inovatech-smect`.
+Foi criado o token `inovatech-deploy-token` no Cloudflare (permissão *Cloudflare Pages: Edit*) para permitir novos deploys.
 
-### 2. Cloudflare Pages
+### Fazer uma nova publicação depois de alterar arquivos
 
-1. Acesse https://dash.cloudflare.com → **Workers & Pages** → **Create** → **Pages** → **Connect to Git**.
-2. Escolha **GitHub** e autorize o acesso ao repositório `inovatech-smect`.
-3. Configure o build:
-   - **Framework preset:** `None`
-   - **Build command:** *(deixe em branco)*
-   - **Build output directory:** `/` (raiz)
-4. Clique em **Save and Deploy**.
-5. O site ficará em `https://inovatech-smect.<seu-usuario>.pages.dev`.
+```powershell
+git add -A
+git commit -m "Descrição da alteração"
+git push
+```
+
+```powershell
+$env:CLOUDFLARE_API_TOKEN="cole-aqui-o-seu-token"
+npx wrangler pages deploy . --project-name=inovatech-smect --branch=main
+```
+
+> O token não está salvo neste repositório por segurança. Se perder, crie outro em
+> Cloudflare → My Profile → API tokens (template *Edit Cloudflare Workers*).
 
 Para usar um domínio próprio, entre em **Custom domains** no projeto do Pages e adicione o domínio.
 
