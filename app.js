@@ -740,7 +740,16 @@
 
     if (act === 'rec-view') { navigate('/registros/ver/' + id); return; }
     if (act === 'rec-edit') { navigate('/registros/editar/' + id); return; }
-    if (act === 'rec-pdf') { window.print(); return; }
+    if (act === 'rec-pdf') {
+      var target = '/registros/ver/' + id;
+      if (location.hash !== '#' + target) {
+        location.hash = '#' + target;
+        setTimeout(function () { window.print(); }, 300);
+      } else {
+        window.print();
+      }
+      return;
+    }
     if (act === 'rec-del') {
       if (confirm('Excluir este registro?')) {
         S.records = S.records.filter(function (r) { return r.id !== id; });
