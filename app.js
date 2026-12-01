@@ -472,16 +472,13 @@
       '</div></div>' +
       '<div class="form-actions"><a class="btn" href="#/registros">Cancelar</a><button class="btn btn-primary" type="submit">' + (r ? 'Salvar Alterações' : 'Criar Registro') + '</button></div></form>';
   }
-  async function convertHeicAttachment(att, record) {
-    if (!att || !att.file_url) return;
-    if (att.file_url.indexOf('data:') === 0) return;
-    if (!/\.heic(\?|$)/i.test(att.file_url)) return;
-    if (typeof heic2any !== 'function') return;
-    if (heicConverting[att.file_url]) return;
-    heicConverting[att.file_url] = true;
-    var originalUrl = att.file_url;
+  async function convertOneHeic(att) {
+    if (!att || !att.file_url) return false;
+    if (att.file_url.indexOf('data:') === 0) return false;
+    if (!/\.heic(\?|$)/i.test(att.file_url)) return false;
+    if (typeof heic2any !== 'function') return false;
     try {
-      var res = await fetch(originalUrl);
+      var res = await fetch(att.file_url);
       var blob = await res.blob();
       var converted = await heic2any({ blob: blob, toType: 'image/jpeg', quality: 0.85 });
       var reader = new FileReader();
@@ -493,13 +490,34 @@
       att.file_url = dataUrl;
       att.file_name = String(att.file_name || 'imagem').replace(/\.heic$/i, '.jpg');
       att.file_type = 'imagem';
-      delete heicConverting[originalUrl];
-      saveState();
-      render();
+      return true;
     } catch (e) {
-      delete heicConverting[originalUrl];
       console.warn('Falha ao converter HEIC:', e);
+      return false;
     }
+  }
+  async function convertHeicAttachment(att, record) {
+    if (heicConverting[att.file_url]) return;
+    heicConverting[att.file_url] = true;
+    var ok = await convertOneHeic(att);
+    delete heicConverting[att.file_url];
+    if (ok) { saveState(); render(); }
+  }
+  async function convertAllHeic() {
+    if (typeof heic2any !== 'function') return;
+    var count = 0;
+    for (var i = 0; i < S.records.length; i++) {
+      var rec = S.records[i];
+      if (!rec.attachments) continue;
+      for (var j = 0; j < rec.attachments.length; j++) {
+        var a = rec.attachments[j];
+        if (a.file_url && a.file_url.indexOf('data:') !== 0 && /\.heic(\?|$)/i.test(a.file_url)) {
+          var ok = await convertOneHeic(a);
+          if (ok) count++;
+        }
+      }
+    }
+    if (count > 0) { saveState(); render(); toast(count + ' imagem(ns) HEIC convertida(s) para JPG.', 'ok'); }
   }
   function isImageFile(name, url) {
     var n = String(name || url || '').toLowerCase();
@@ -936,5 +954,7 @@
     if (S.settings.primary_color) document.documentElement.style.setProperty('--primary', S.settings.primary_color);
     applyFavicon();
     render();
+    // Converte automaticamente todos os anexos HEIC para JPG em segundo plano
+    setTimeout(function () { convertAllHeic(); }, 500);
   })();
 })();
