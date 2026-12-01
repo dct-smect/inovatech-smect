@@ -13,6 +13,7 @@
   var skillListFilter = { ano: '', eixo: '' };
   var schoolSearch = '';
   var userSearch = '';
+  var heicConverting = {}; // url -> true while converting
 
   /* ---------------- Estado ---------------- */
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
@@ -471,6 +472,35 @@
       '</div></div>' +
       '<div class="form-actions"><a class="btn" href="#/registros">Cancelar</a><button class="btn btn-primary" type="submit">' + (r ? 'Salvar Alterações' : 'Criar Registro') + '</button></div></form>';
   }
+  async function convertHeicAttachment(att, record) {
+    if (!att || !att.file_url) return;
+    if (att.file_url.indexOf('data:') === 0) return;
+    if (!/\.heic(\?|$)/i.test(att.file_url)) return;
+    if (typeof heic2any !== 'function') return;
+    if (heicConverting[att.file_url]) return;
+    heicConverting[att.file_url] = true;
+    var originalUrl = att.file_url;
+    try {
+      var res = await fetch(originalUrl);
+      var blob = await res.blob();
+      var converted = await heic2any({ blob: blob, toType: 'image/jpeg', quality: 0.85 });
+      var reader = new FileReader();
+      var dataUrl = await new Promise(function (resolve, reject) {
+        reader.onload = function () { resolve(reader.result); };
+        reader.onerror = function () { reject(new Error('read failed')); };
+        reader.readAsDataURL(converted);
+      });
+      att.file_url = dataUrl;
+      att.file_name = String(att.file_name || 'imagem').replace(/\.heic$/i, '.jpg');
+      att.file_type = 'imagem';
+      delete heicConverting[originalUrl];
+      saveState();
+      render();
+    } catch (e) {
+      delete heicConverting[originalUrl];
+      console.warn('Falha ao converter HEIC:', e);
+    }
+  }
   function isImageFile(name, url) {
     var n = String(name || url || '').toLowerCase();
     return /\.(jpe?g|png|gif|webp|svg)(\?|$)/.test(n);
@@ -484,8 +514,10 @@
     var preview;
     if (url && isImageFile(a.file_name, url)) {
       preview = '<a href="' + esc(url) + '" target="_blank" rel="noopener noreferrer"><img src="' + esc(url) + '" alt="' + esc(a.file_name) + '" class="att-img" /></a>';
+    } else if (url && /\.heic(\?|$)/i.test(url)) {
+      preview = '<div class="row" style="gap:8px"><span style="color:var(--primary)">' + ic('file', 24) + '</span><span class="small muted">Convertendo imagem HEIC para JPG...</span></div>';
     } else {
-      var typeLabel = (a.file_type === 'imagem') ? 'Imagem (não exibível no navegador)' : (a.file_type || 'arquivo');
+      var typeLabel = (a.file_type === 'imagem') ? 'Imagem' : (a.file_type || 'arquivo');
       preview = '<div class="row" style="gap:8px"><span style="color:var(--primary)">' + ic('file', 24) + '</span><span class="small muted">' + esc(typeLabel) + '</span></div>';
     }
     return '<div class="att-card">' + preview + '<div class="row" style="justify-content:space-between;gap:8px"><span class="small muted" style="word-break:break-all">' + name + '</span>' + link + '</div></div>';
@@ -495,7 +527,7 @@
     if (!r) return '<div class="card empty">Registro não encontrado.</div>';
     var sk = skillById(r.skill_id) || {};
     var nature = ({ teoricas: 'Teóricas', praticas: 'Práticas', teoricas_e_praticas: 'Teóricas e Práticas', nenhuma: 'Nenhuma' })[r.difficulty_nature] || r.difficulty_nature || '—';
-    return '<div class="page-head"><h1>Detalhes do Registro</h1><p>Ficha de Acompanhamento Pedagógico</p></div>' +
+    var _html = '<div class="page-head"><h1>Detalhes do Registro</h1><p>Ficha de Acompanhamento Pedagógico</p></div>' +
       '<div class="card"><div class="card-body">' +
       '<div class="row"><span class="badge code">' + esc(sk.code || '—') + '</span>' + levelBadge(r.effectiveness_level) + '<span class="badge year">' + yearLabel(r.school_year) + '</span></div>' +
       '<h3 style="margin:18px 0 8px">' + esc(sk.description || '') + '</h3>' +
@@ -510,6 +542,19 @@
       '<div class="form-section">EVIDÊNCIAS</div>' + ((r.attachments || []).length ? '<div class="grid grid-2">' + r.attachments.map(attachmentView).join('') + '</div>' : '<p class="muted">Nenhum anexo.</p>') +
       '</div></div>' +
       '<div class="form-actions"><a class="btn" href="#/registros">Voltar</a><button class="btn" data-act="rec-pdf" data-id="' + r.id + '">' + ic('download', 15) + ' Exportar PDF</button><a class="btn btn-primary" href="#/registros/editar/' + r.id + '">' + ic('edit', 15) + ' Editar</a></div>';
+    // Converte anexos HEIC para JPG automaticamente
+    (function (rid) {
+      setTimeout(function () {
+        var rec = S.records.find(function (x) { return x.id === rid; });
+        if (!rec || !rec.attachments) return;
+        rec.attachments.forEach(function (a) {
+          if (a.file_url && a.file_url.indexOf('data:') !== 0 && /\.heic(\?|$)/i.test(a.file_url)) {
+            convertHeicAttachment(a, rec);
+          }
+        });
+      }, 100);
+    })(id);
+    return _html;
   }
 
   /* ---------------- Recursos ---------------- */
