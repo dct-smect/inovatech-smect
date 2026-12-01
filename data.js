@@ -1,7 +1,6 @@
 /* Dados extraídos do aplicativo original INOVATECH (by Medo). */
 window.SEED = {
   "settings": {
-    "favicon_url": "assets/favicon.svg",
     "logo_url": "https://miaoda-conversation-file.s3cdn.medo.dev/user-83reae1ht7gg/app-dsxakq2hsu0x/20260823/Brasao_Hortolandia_SaoPaulo_Brasil_v2.png",
     "max_upload_mb": "20",
     "primary_color": "#1E3A5F",

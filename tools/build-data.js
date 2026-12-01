@@ -5,7 +5,7 @@ const path = require('path');
 const root = path.join(__dirname, '..');
 const raw = JSON.parse(fs.readFileSync(path.join(__dirname, 'raw.json'), 'utf8'));
 
-const settings = { favicon_url: 'assets/favicon.svg' };
+const settings = {};
 for (const s of raw.site_settings.data) settings[s.key] = s.value;
 
 const users = raw.app_users.data.map(u => ({
