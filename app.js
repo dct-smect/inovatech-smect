@@ -52,6 +52,23 @@
   }
 
   /* ---------------- Utilidades ---------------- */
+  function logoMark(st, extraClass) {
+    var url = st.logo_url || '';
+    return '<div class="mark ' + (extraClass || '') + '">' +
+      (url ? '<img src="' + esc(url) + '" alt="' + esc(st.site_name || 'INOVATECH') + '" />' : 'IN') +
+      '</div>';
+  }
+  function applyFavicon() {
+    var link = document.getElementById('favicon');
+    if (!link) return;
+    var url = S.settings.favicon_url || 'assets/favicon.svg';
+    link.href = url;
+    if (/\.svg($|\?)/.test(url) || url.indexOf('data:image/svg') === 0) {
+      link.type = 'image/svg+xml';
+    } else {
+      link.removeAttribute('type');
+    }
+  }
   function esc(v) {
     return String(v == null ? '' : v).replace(/[&<>"']/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c];
@@ -128,6 +145,7 @@
   }
   function render() {
     route = currentRoute();
+    applyFavicon();
     var app = document.getElementById('app');
     if (!S.session && route !== '/login') { location.hash = '#/login'; return; }
     if (S.session && (route === '/login' || route === '/')) { location.hash = '#/inicio'; return; }
@@ -159,7 +177,7 @@
     var st = S.settings;
     return '<div class="login-page">' +
       '<div class="login-brand">' +
-        '<div class="login-logo"><div class="mark">IN</div><div><h1>' + esc(st.site_name || 'INOVATECH') + '</h1><p>Gestão Pedagógica</p></div></div>' +
+        '<div class="login-logo">' + logoMark(st) + '<div><h1>' + esc(st.site_name || 'INOVATECH') + '</h1><p>Gestão Pedagógica</p></div></div>' +
         '<div class="tagline">Sistema de Gestão Pedagógica · Inovação e Tecnologia</div>' +
         '<div class="meta"><p>' + esc(st.site_subtitle || '') + '</p><p>Hortolândia — SP</p><p>Inovação e Tecnologia · 1º ao 9º Ano</p><p>Pensamento Computacional · Mundo Digital · Cultura Digital</p></div>' +
       '</div>' +
@@ -232,7 +250,7 @@
     return '<div class="shell">' +
       '<button class="btn btn-icon mobile-toggle" data-act="menu">' + ic('menu') + '</button>' +
       '<aside class="sidebar" id="sidebar">' +
-        '<div class="sidebar-head"><div class="mark">IN</div><div><strong>' + esc(S.settings.site_name || 'INOVATECH') + '</strong><small>Gestão Pedagógica</small></div></div>' +
+        '<div class="sidebar-head">' + logoMark(S.settings) + '<div><strong>' + esc(S.settings.site_name || 'INOVATECH') + '</strong><small>Gestão Pedagógica</small></div></div>' +
         '<nav>' + nav + '</nav>' +
         '<div class="sidebar-user"><div class="avatar">' + esc((u.name || 'U').slice(0, 1).toUpperCase()) + '</div><div class="who"><strong>' + esc(u.name) + '</strong><small>' + esc(roleLabel(u.role)) + '</small></div></div>' +
         '<button class="logout" data-act="logout">' + ic('logout') + ' Sair</button>' +
@@ -561,6 +579,8 @@
       '<div class="field"><label>Subtítulo da Secretaria</label><input name="site_subtitle" value="' + esc(st.site_subtitle) + '" /></div>' +
       '<div class="form-section">LOGOTIPO</div>' +
       '<div class="row"><div style="width:64px;height:64px;background:#f1f5f9;border:1px solid var(--border);border-radius:10px;display:grid;place-items:center;overflow:hidden">' + (st.logo_url ? '<img src="' + esc(st.logo_url) + '" alt="Logotipo" style="max-width:100%;max-height:100%" />' : '<span class="muted">IN</span>') + '</div><div><strong>Logotipo atual</strong><div class="hint">PNG, JPG, SVG ou WebP — máx. 5 MB. Recomendado: PNG transparente 256×256 px.</div><input type="file" name="logo_file" accept="image/*" class="mt-8" /></div></div>' +
+      '<div class="form-section">FAVICON</div>' +
+      '<div class="row"><div style="width:48px;height:48px;background:#f1f5f9;border:1px solid var(--border);border-radius:10px;display:grid;place-items:center;overflow:hidden">' + (st.favicon_url ? '<img src="' + esc(st.favicon_url) + '" alt="Favicon" style="max-width:100%;max-height:100%" />' : '<img src="assets/favicon.svg" alt="Favicon padrão" style="max-width:100%;max-height:100%" />') + '</div><div><strong>Favicon atual</strong><div class="hint">Ícone exibido na aba do navegador. PNG, SVG, ICO ou WebP — recomendado: 32×32 px.</div><div class="row mt-8"><input type="file" name="favicon_file" accept="image/*,.ico" /><button type="button" class="btn btn-sm" data-act="remove-favicon">Remover favicon</button></div></div></div>' +
       '<div class="form-section">COR INSTITUCIONAL</div>' +
       '<div class="field"><label>Cor Primária</label><div class="row"><input type="color" name="primary_color" value="' + esc(st.primary_color || '#1E3A5F') + '" style="width:70px" /><input name="primary_color_text" value="' + esc(st.primary_color || '#1E3A5F') + '" /></div><div class="hint">A mudança de cor é salva como configuração e aplicada à interface neste clone.</div></div>' +
       '<div class="form-section">ARMAZENAMENTO</div>' +
@@ -638,6 +658,11 @@
         S.schools = S.schools.filter(function (s) { return s.id !== id; });
         saveState(); toast('Escola excluída.', 'ok'); render();
       }
+      return;
+    }
+    if (act === 'remove-favicon') {
+      S.settings.favicon_url = '';
+      applyFavicon(); saveState(); toast('Favicon removido. O ícone padrão será usado.', 'ok'); render();
       return;
     }
     if (act === 'import-csv') { importModal(); return; }
@@ -781,15 +806,26 @@
       S.settings.site_subtitle = fd.get('site_subtitle');
       S.settings.primary_color = color;
       S.settings.max_upload_mb = fd.get('max_upload_mb');
-      var logoFile = f.querySelector('input[name=logo_file]');
-      if (logoFile && logoFile.files && logoFile.files[0]) {
-        var reader = new FileReader();
-        reader.onload = function () { S.settings.logo_url = reader.result; saveState(); toast('Configurações salvas.', 'ok'); render(); };
-        reader.readAsDataURL(logoFile.files[0]);
-        return;
+      var files = [
+        { input: f.querySelector('input[name=logo_file]'), key: 'logo_url' },
+        { input: f.querySelector('input[name=favicon_file]'), key: 'favicon_url' },
+      ].filter(function (x) { return x.input && x.input.files && x.input.files[0]; });
+      function finish() {
+        document.documentElement.style.setProperty('--primary', color);
+        applyFavicon();
+        saveState(); toast('Configurações salvas.', 'ok'); render();
       }
-      document.documentElement.style.setProperty('--primary', color);
-      saveState(); toast('Configurações salvas.', 'ok'); render();
+      if (!files.length) { finish(); return; }
+      var pending = files.length;
+      files.forEach(function (x) {
+        var reader = new FileReader();
+        reader.onload = function () {
+          S.settings[x.key] = reader.result;
+          if (--pending === 0) finish();
+        };
+        reader.onerror = function () { if (--pending === 0) finish(); };
+        reader.readAsDataURL(x.input.files[0]);
+      });
       return;
     }
   });
@@ -817,6 +853,7 @@
       // Banco indisponível: usa a última cópia salva no navegador
     }
     if (S.settings.primary_color) document.documentElement.style.setProperty('--primary', S.settings.primary_color);
+    applyFavicon();
     render();
   })();
 })();
