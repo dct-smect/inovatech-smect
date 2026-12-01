@@ -501,23 +501,50 @@
     heicConverting[att.file_url] = true;
     var ok = await convertOneHeic(att);
     delete heicConverting[att.file_url];
-    if (ok) { saveState(); render(); }
+    if (ok) {
+      // Grava apenas este registro no banco (mais leve que salvar tudo)
+      try {
+        await fetch(API + '/api/records/' + encodeURIComponent(record.id), {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(record),
+        });
+      } catch (e) {}
+      localStorage.setItem(STORE_KEY, JSON.stringify(S));
+      render();
+    }
   }
   async function convertAllHeic() {
-    if (typeof heic2any !== 'function') return;
+    window.__convStatus = 'started';
+    if (typeof heic2any !== 'function') { window.__convStatus = 'no-heic2any'; return; }
     var count = 0;
     for (var i = 0; i < S.records.length; i++) {
       var rec = S.records[i];
       if (!rec.attachments) continue;
+      var changed = false;
       for (var j = 0; j < rec.attachments.length; j++) {
         var a = rec.attachments[j];
         if (a.file_url && a.file_url.indexOf('data:') !== 0 && /\.heic(\?|$)/i.test(a.file_url)) {
           var ok = await convertOneHeic(a);
-          if (ok) count++;
+          if (ok) { changed = true; count++; }
         }
       }
+      if (changed) {
+        try {
+          await fetch(API + '/api/records/' + encodeURIComponent(rec.id), {
+            method: 'PUT',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(rec),
+          });
+        } catch (e) {}
+      }
     }
-    if (count > 0) { saveState(); render(); toast(count + ' imagem(ns) HEIC convertida(s) para JPG.', 'ok'); }
+    if (count > 0) {
+      localStorage.setItem(STORE_KEY, JSON.stringify(S));
+      render();
+      toast(count + ' imagem(ns) HEIC convertida(s) para JPG.', 'ok');
+    }
+    window.__convStatus = 'done count=' + count;
   }
   function isImageFile(name, url) {
     var n = String(name || url || '').toLowerCase();

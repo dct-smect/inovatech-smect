@@ -126,6 +126,22 @@ export default {
         return json({ ok: true, user: userRow(row) });
       }
 
+      var recMatch = path.match(/^\/api\/records\/(.+)$/);
+      if (recMatch && method === 'PUT') {
+        var rid = decodeURIComponent(recMatch[1]);
+        var b = await request.json();
+        await env.DB.prepare(
+          'UPDATE records SET author_id=?, author_name=?, activity_date=?, school_id=?, school_name=?, school_year=?, skill_id=?, effectiveness_level=?, difficulty_nature=?, observations=?, attachments=?, extra_schools=? WHERE id=?'
+        ).bind(
+          s(b.author_id), s(b.author_name), s(b.activity_date),
+          s(b.school_id), s(b.school_name), num(b.school_year), s(b.skill_id),
+          s(b.effectiveness_level), s(b.difficulty_nature), s(b.observations),
+          JSON.stringify(b.attachments || []), JSON.stringify(b.extra_schools || []),
+          rid
+        ).run();
+        return json({ ok: true, id: rid });
+      }
+
       if (path === '/api/password' && method === 'POST') {
         const b = await request.json();
         const r = await env.DB.prepare('UPDATE users SET password = ? WHERE username = ?')
